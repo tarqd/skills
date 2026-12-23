@@ -1,7 +1,7 @@
 {
   "name": "itguy",
   "version": "0.1.0",
-  "description": "Your friendly IT person: skills for looking after your computer, such as freeing up disk space and managing what starts automatically",
+  "description": "Your friendly IT person: skills for looking after your computer, such as freeing up disk space, managing what starts automatically and keeping software up to date",
   "author": {
     "name": "tarq",
     "email": "code@tarq.io"
@@ -15,6 +15,8 @@
     "maintenance",
     "storage",
     "startup-items",
-    "login-items"
+    "login-items",
+    "software-updates",
+    "homebrew"
   ]
 }

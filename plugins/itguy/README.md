@@ -68,6 +68,33 @@ cd skills/startup-items/scripts
 
 macOS only. Reading login items needs macOS 13 or later.
 
+## software-updates
+
+Shows what is out of date on your Mac and updates only what you choose. Ask Claude something like
+"what needs updating?" or "are there any macOS updates?".
+
+1. **Check**: a read-only report covering macOS, Homebrew, the App Store (with `mas` installed) and
+   apps that update themselves. Anything that could not be checked is listed as such.
+2. **Choose**: updates are grouped into security fixes, restarts, major version jumps, routine and
+   pinned, with warnings for databases, language runtimes and running apps.
+3. **Preview**: the exact commands, and the other packages that would change with them.
+4. **Confirm**: Claude shows the plan and asks before anything runs.
+5. **Apply**: the script runs exactly that plan, then compares what is installed with what was planned.
+
+Only Homebrew updates are run for you. For macOS, the App Store and anything that needs a password or
+a restart, you get the command or the place to click. Pinned packages and running apps are refused.
+
+The scripts also work on their own, with Python 3.9 or later:
+
+```bash
+cd skills/software-updates/scripts
+./check.py                   # add --refresh to update Homebrew's list first
+./update.py run list.txt     # previews, asks, then updates
+```
+
+The check contacts Apple, and Homebrew's servers if you ask for a refresh. `--vulnerabilities` also
+sends the names and versions of outdated formulae to OSV.dev. macOS only.
+
 ## Tests
 
 ```bash

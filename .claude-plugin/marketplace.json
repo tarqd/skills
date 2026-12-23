@@ -226,7 +226,7 @@
     },
     {
       "name": "itguy",
-      "description": "Your friendly IT person: skills for looking after your computer, such as freeing up disk space and managing what starts automatically",
+      "description": "Your friendly IT person: skills for looking after your computer, such as freeing up disk space, managing what starts automatically and keeping software up to date",
       "source": "./plugins/itguy",
       "category": "utilities",
       "tags": [
@@ -235,7 +235,9 @@
         "macos",
         "maintenance",
         "startup-items",
-        "login-items"
+        "login-items",
+        "software-updates",
+        "homebrew"
       ],
       "keywords": [
         "disk-space",
@@ -245,7 +247,9 @@
         "macos",
         "maintenance",
         "startup-items",
-        "login-items"
+        "login-items",
+        "software-updates",
+        "homebrew"
       ]
     }
   ]
