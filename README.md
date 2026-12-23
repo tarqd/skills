@@ -11,6 +11,7 @@ A personal collection of Claude Code plugins by Chris Tarquini.
 | **[kickstart](plugins/kickstart)** | Skills for creating and using kickstart templates |
 | **[rust](plugins/rust)** | Explore Rust documentation and create skills for crates |
 | **[just](plugins/just)** | Write justfiles and use the just command runner |
+| **[itguy](plugins/itguy)** | Look after your computer: find and free up disk space |
 | **[plugin-development](plugins/plugin-development)** | Toolkit for creating Claude Code plugins |
 
 ## Installation

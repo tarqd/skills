@@ -223,6 +223,26 @@
         "calendar",
         "inbox"
       ]
+    },
+    {
+      "name": "itguy",
+      "description": "Your friendly IT person: skills for looking after your computer, starting with finding and freeing up disk space",
+      "source": "./plugins/itguy",
+      "category": "utilities",
+      "tags": [
+        "disk-space",
+        "cleanup",
+        "macos",
+        "maintenance"
+      ],
+      "keywords": [
+        "disk-space",
+        "cleanup",
+        "storage",
+        "trash",
+        "macos",
+        "maintenance"
+      ]
     }
   ]
 }
