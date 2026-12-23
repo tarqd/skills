@@ -76,6 +76,20 @@ image deletes every container, volume and VM in it.
 - Files inside iCloud Drive, Dropbox or Google Drive folders: deleting them also deletes them
   from the cloud and other devices. To save local space, use Finder's "Remove Download"
 
+## What apps keep in `~/Library`
+
+| Folder | Contents | If removed |
+|---|---|---|
+| `Containers`, `Group Containers` | Everything a sandboxed app stores, documents included | Data loss |
+| `Application Support` | Databases, projects, plug-ins, profiles | Data loss |
+| `Preferences` | Settings, sometimes licence keys | Settings reset |
+| `Saved Application State`, `HTTPStorages`, `WebKit` | Open windows, cookies, web data | Signed out |
+| `Caches`, `Logs` | Regenerable | Nothing lasting |
+| `Application Scripts` | Usually empty | Nothing |
+
+macOS protects some of `Containers`. If removal fails with "Operation not permitted", the terminal
+needs Full Disk Access, or the user can move the folder to the Trash in Finder.
+
 ## When the numbers do not add up
 
 - **Trash**: moved items use the same space until it is emptied.

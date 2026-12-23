@@ -4,6 +4,9 @@
   suggest.py builds --load scan.json    build output in projects nobody has touched lately
   suggest.py builds ~/Development       ... scanning a folder first
   suggest.py apps [--load scan.json]    macOS apps with no sign of recent use
+  suggest.py uninstall "Some App"       everything an installed app keeps outside its bundle
+  suggest.py leftovers                  Library data whose app seems to be gone
+  suggest.py duplicates [FOLDER ...]    identical files and old installers (default: Downloads, Desktop)
 """
 
 import argparse
@@ -16,6 +19,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
+import duplicates
+import leftovers
 from disk_common import human, parse_size, setup_output, show, strip_data_volume
 from scan import HOME, PROJECT_KINDS, age, scan, undump
 
@@ -175,17 +180,14 @@ def app_info(path, sizes):
     signs = [(last_opened(path), "opened")]
     if executable:
         signs.append((last_run(os.path.join(path, "Contents/MacOS", executable)), "program file read"))
-    data = []
     if bundle and "/" not in bundle:
         lib = os.path.join(HOME, "Library")
         signs += [(mtime(f"{lib}/{p}"), "settings or data changed") for p in (
             f"Preferences/{bundle}.plist", f"Containers/{bundle}/Data/Library/Preferences/{bundle}.plist",
             f"Saved Application State/{bundle}.savedState", f"HTTPStorages/{bundle}", f"Caches/{bundle}")]
-        data = [p for p in (f"{lib}/Containers/{bundle}", f"{lib}/Application Support/{bundle}",
-                            f"{lib}/Caches/{bundle}") if os.path.isdir(p)]
     used, sign = max(signs)
     size = sizes.get(path) or scan(path, 1, quiet=True, workers=2)["size"]
-    return {"path": path, "used": used, "sign": sign, "data": data, "size": size}
+    return {"path": path, "used": used, "sign": sign, "size": size}
 
 
 def cask_apps():
@@ -218,8 +220,6 @@ def removal(app, casks):
 
 
 def apps(result, args):
-    if sys.platform != "darwin":
-        sys.exit("App suggestions only work on macOS.")
     sizes = {}
     if result:
         stack = [result["tree"]]
@@ -246,38 +246,70 @@ def apps(result, args):
     for a in unused[:args.top]:
         print(f"{human(a['size']):>9}  {show(a['path'])}\n{'':>11}last sign of use: {age(a['used'])} ago,"
               f" {a['sign']}\n{'':>11}remove with: {removal(a, casks)}")
-        for p in a["data"]:
-            print(f"{'':>11}also has data in {show(p)}")
     if len(unused) > args.top:
         print(f"... {len(unused) - args.top} more (raise --top)")
+    if unused:
+        print("\nFor the data one of these keeps elsewhere: suggest.py uninstall NAME")
     if os.path.isdir("/Library/Managed Installs"):
         print("\nThis Mac is managed with Munki, so an organization may require or reinstall some apps.")
+
+
+def uninstall(target):
+    """target is a path or an app name."""
+    path = os.path.expanduser(target).rstrip("/")
+    if "/" in path:
+        matches = [os.path.realpath(path)] if path.endswith(".app") and os.path.isdir(path) else []
+    else:
+        name = path.lower()[:-4] if path.lower().endswith(".app") else path.lower()
+        matches = [p for p in find_apps() if os.path.basename(p)[:-4].lower() == name]
+    if len(matches) != 1:
+        sys.exit(f"Found {len(matches)} apps for {show(target)}. Give the full path to the .app."
+                 + "".join(f"\n  {show(m)}" for m in matches))
+    leftovers.uninstall_report(matches[0], removal({"path": matches[0]}, cask_apps()))
 
 
 def main():
     setup_output()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", choices=("builds", "apps"))
-    p.add_argument("path", nargs="?", help="builds: folder to scan when there is no --load")
-    p.add_argument("--load", metavar="FILE", help="use a scan saved by scan.py --save")
-    p.add_argument("--idle", type=int, metavar="DAYS", help="days without use (default: builds 60, apps 180)")
-    p.add_argument("--min-size", type=parse_size, default="50M", help="ignore smaller items (default 50M)")
+    p.add_argument("what", choices=("builds", "apps", "uninstall", "leftovers", "duplicates"))
+    p.add_argument("target", nargs="*", help="folder(s) for builds and duplicates, app for uninstall")
+    p.add_argument("--load", metavar="FILE", help="builds, apps: use a scan saved by scan.py --save")
+    p.add_argument("--idle", type=int, metavar="DAYS",
+                   help="days without use (default: builds 60, apps 180, leftovers 90)")
+    p.add_argument("--min-size", type=parse_size, help="ignore smaller items (default 50M; leftovers, duplicates 1M)")
     p.add_argument("--top", type=int, default=20, help="most rows per list (default 20)")
     args = p.parse_args()
     if args.idle is None:
-        args.idle = 60 if args.what == "builds" else 180
+        args.idle = {"apps": 180, "leftovers": 90}.get(args.what, 60)
+    if args.min_size is None:
+        args.min_size = 10**6 if args.what in ("leftovers", "duplicates") else 50 * 10**6
+    if sys.platform != "darwin" and args.what in ("apps", "uninstall", "leftovers"):
+        sys.exit("App suggestions only work on macOS.")
+
+    if args.what == "uninstall":
+        if len(args.target) != 1:
+            p.error("uninstall needs one app name or path")
+        return uninstall(args.target[0])
+    if args.what == "leftovers":
+        return leftovers.leftovers_report(args.idle, args.min_size, args.top)
+
+    folders = [strip_data_volume(os.path.realpath(os.path.expanduser(f))) for f in args.target]
+    for f in folders:
+        if not os.path.isdir(f):
+            sys.exit(f"Not a folder: {show(f)}")
+    if args.what == "duplicates":
+        folders = folders or [f for f in (os.path.join(HOME, "Downloads"), os.path.join(HOME, "Desktop"))
+                              if os.path.isdir(f)]
+        return duplicates.report(folders, args.min_size, args.top)
 
     result = None
     if args.load:
         with open(args.load) as f:
             result = undump(json.load(f))
     elif args.what == "builds":
-        if not args.path:
-            p.error("builds needs a folder or --load")
-        root = strip_data_volume(os.path.realpath(os.path.expanduser(args.path)))
-        if not os.path.isdir(root):
-            sys.exit(f"Not a folder: {show(root)}")
-        result = scan(root, 1)
+        if len(folders) != 1:
+            p.error("builds needs one folder or --load")
+        result = scan(folders[0], 1)
     builds(result, args) if args.what == "builds" else apps(result, args)
 
 

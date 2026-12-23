@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 import os
+import plistlib
 import shutil
 import stat
 import subprocess
@@ -110,6 +111,18 @@ def refusal(path):
     return None
 
 
+def mounted_images():
+    """Disk image files that are mounted. lsof does not show these."""
+    if sys.platform != "darwin":
+        return []
+    try:
+        out = subprocess.run(["/usr/bin/hdiutil", "info", "-plist"], capture_output=True, timeout=30).stdout
+        images = plistlib.loads(out).get("images", [])
+    except Exception:  # malformed output raises many types
+        return []
+    return [os.path.realpath(i["image-path"]) for i in images if i.get("image-path")]
+
+
 def open_files():
     """[(path, program, pid)] for everything programs have open: files, loaded libraries and
     working folders. None if that cannot be determined. Other users' programs may be missing."""
@@ -132,15 +145,17 @@ def open_files():
             if value.startswith(DATA_VOLUME + "/"):
                 value = value[len(DATA_VOLUME):]
             found.append((value, program, pid))
-    return found or None
+    return found + [(p, None, 0) for p in mounted_images()] if found else None
 
 
 def in_use(path, opened):
     """Which programs have `path` or something inside it open, or None."""
     users = sorted({(program, pid) for p, program, pid in opened or ()
-                    if p == path or p.startswith(path + "/")})
+                    if p == path or p.startswith(path + "/")}, key=lambda u: (u[0] or "", u[1]))
     if not users:
         return None
+    if any(program is None for program, _ in users):
+        return "is, or contains, a mounted disk image; eject it first"
     names = ", ".join(f"{program} (pid {pid})" for program, pid in users[:3])
     more = f" and {len(users) - 3} more" if len(users) > 3 else ""
     return f"in use by {names}{more}; quit it first"

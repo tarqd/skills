@@ -2,6 +2,7 @@
 
 import json
 import os
+import plistlib
 import re
 import shutil
 import subprocess
@@ -266,6 +267,63 @@ class Suggest(Base):
         old = time.time() - 86400 * 100
         os.utime(self.home + "/repo/.git/logs/HEAD", (old, old))
         self.assertIn("TRACKED IN GIT", run())
+
+    def test_duplicates(self):
+        a = self.file("Downloads/movie.mp4", 2_000_000)
+        copy = self.home + "/Downloads/movie (1).mp4"
+        shutil.copyfile(a, copy)
+        old = time.time() - 86400 * 9
+        os.utime(copy, (old, old))  # older, but its name says it is the copy
+        self.file("Downloads/same-size.mp4", 2_000_000)
+        os.link(a, self.home + "/Downloads/hard-link.mp4")
+        self.file("Desktop/Tool.app/Contents/x", 10)
+        shutil.copyfile(a, self.home + "/Desktop/Tool.app/Contents/movie.mp4")
+        with open(a, "rb") as f:  # same start and size, different end
+            data = f.read()
+        with open(self.home + "/Desktop/almost.mp4", "wb") as f:
+            f.write(data[:-1] + bytes([data[-1] ^ 1]))
+        self.file("Downloads/setup.dmg", 1000)
+        r = self.run_script("suggest.py", "duplicates")
+        self.assertEqual(r.stderr, "")
+        self.assertIn("in 1 groups", r.stdout)
+        self.assertRegex(r.stdout, r"keep\? .*/(movie|hard-link)\.mp4\n.*extra .*movie \(1\)\.mp4\n")
+        self.assertNotIn("Tool.app", r.stdout)
+        self.assertNotIn("same-size", r.stdout)
+        self.assertIn("setup.dmg", r.stdout)
+
+    def app(self, name, ident):
+        path = self.file(f"Applications/{name}.app/Contents/Info.plist")
+        with open(path, "wb") as f:
+            plistlib.dump({"CFBundleIdentifier": ident, "CFBundleName": name}, f)
+        return self.home + f"/Applications/{name}.app"
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_uninstall_lists_only_the_apps_own_data(self):
+        self.app("Zorp Paint", "test.zorp.Paint")
+        lib = self.home + "/Library/"
+        mine = ["Preferences/test.zorp.Paint.plist", "Containers/test.zorp.paint/x", "Caches/test.zorp.Paint.helper/x",
+                "Application Support/Zorp/Paint/x", "Logs/Zorp Paint/x"]
+        other = ["Preferences/test.zorp.Painter.plist", "Application Support/Zorp/Other/x", "Caches/test.zorp/x"]
+        for f in mine + other:
+            self.file("Library/" + f)
+        out = self.run_script("suggest.py", "uninstall", "zorp paint").stdout
+        listed = {line.split("  ! ")[0].split("  ")[-1] for line in out.splitlines() if lib in line}
+        self.assertEqual(listed, {lib + (m[:-2] if m.endswith("/x") else m) for m in mine}, out)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_leftovers(self):
+        for f in ("Caches/test.gone.App/x", "Caches/test.fresh.App/x", "Caches/com.apple.Thing/x",
+                  "Caches/com.apple.finder.extra/x", "Logs/some.service.log", "Application Support/PlainName/x"):
+            path = self.file("Library/" + f)
+            old = time.time() - 86400 * (1 if "fresh" in f else 300)
+            os.utime(path, (old, old))
+            if f.endswith("/x"):
+                os.utime(os.path.dirname(path), (old, old))
+        r = self.run_script("suggest.py", "leftovers", "--min-size", "1")
+        self.assertEqual(r.stderr, "")
+        self.assertIn("for 1 IDs", r.stdout)
+        self.assertIn(self.home + "/Library/Caches/test.gone.App", r.stdout)
+        self.assertIn("1 IDs with recent changes", r.stdout)
 
 
 if __name__ == "__main__":

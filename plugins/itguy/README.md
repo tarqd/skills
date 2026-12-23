@@ -13,7 +13,8 @@ Finds what is using disk space and removes what you choose. Ask Claude something
 taking up space on my Mac?" or "free up some space in ~/Development".
 
 1. **Scan**: a read-only report of the biggest folders and files, build output, caches and installers.
-2. **Suggest**: build output in projects you have not touched lately, and apps with no sign of recent use.
+2. **Suggest**: build output in projects you have not touched lately, apps with no sign of recent use, data
+   left by deleted apps, duplicate files and old installers.
 3. **List**: the items you agree to remove go into a plain text file, one path per line.
 4. **Confirm**: Claude shows the items and the volume before and after, then asks whether to move
    them to the Trash, delete them permanently, or cancel.
@@ -29,6 +30,9 @@ cd skills/disk-cleanup/scripts
 ./scan.py ~/Development
 ./suggest.py builds ~/Development
 ./suggest.py apps
+./suggest.py uninstall "Some App"
+./suggest.py leftovers
+./suggest.py duplicates
 ./cleanup.py run list.txt    # previews, asks, then removes
 ```
 
