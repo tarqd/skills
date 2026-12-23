@@ -38,6 +38,36 @@ cd skills/disk-cleanup/scripts
 
 Built for macOS. On Linux, moving to the Trash needs `gio` or `trash-cli`.
 
+## startup-items
+
+Shows what starts by itself on your Mac, explains it, and switches off what you choose. Ask Claude
+something like "what starts when I log in?" or "what is this background item?".
+
+1. **Scan**: a read-only list of launch agents, daemons, login items and app background items, with
+   who made each one, when it runs, and whether its program is missing.
+2. **Explain**: what each item does in plain words, or that Claude can't identify it.
+3. **List**: the items you pick go into a plain text file, one per line.
+4. **Confirm**: Claude shows the items, warnings and exact commands, then asks whether to disable
+   them from the next login, disable and stop them now, or cancel.
+5. **Apply**: the script disables exactly the items in the confirmed plan and records the change, so
+   it can be undone.
+
+The scripts never edit or delete the items' files, and always refuse macOS's own items. Commands that
+need administrator rights are printed for you to run. Login items that belong to an app are changed in
+System Settings. Anything the scan could not read is listed in the report.
+
+The scripts also work on their own, with Python 3.9 or later:
+
+```bash
+cd skills/startup-items/scripts
+./scan.py
+./scan.py zoom               # only matching items
+./disable.py run list.txt    # previews, asks, then disables
+./disable.py history         # past changes, for ./disable.py restore
+```
+
+macOS only. Reading login items needs macOS 13 or later.
+
 ## Tests
 
 ```bash
