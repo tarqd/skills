@@ -1,7 +1,7 @@
 {
   "name": "itguy",
   "version": "0.1.0",
-  "description": "Your friendly IT person: skills for looking after your computer, starting with finding and freeing up disk space",
+  "description": "Your friendly IT person: skills for looking after your computer, such as freeing up disk space and managing what starts automatically",
   "author": {
     "name": "tarq",
     "email": "code@tarq.io"
@@ -13,6 +13,8 @@
     "cleanup",
     "macos",
     "maintenance",
-    "storage"
+    "storage",
+    "startup-items",
+    "login-items"
   ]
 }
